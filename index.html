@@ -13,10 +13,33 @@
     </script>
 </head>
 <body>
-    <div class="container">
+    <div id="loginScreen" class="login-screen hidden">
+        <div class="login-card">
+            <h2>Sign In</h2>
+            <p class="helper-text">Use your Supabase account to access the tracker.</p>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="loginEmail">Email</label>
+                    <input type="email" id="loginEmail" required>
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Password</label>
+                    <input type="password" id="loginPassword" required>
+                </div>
+                <button type="submit" class="btn-primary">Login</button>
+                <p id="loginError" class="auth-error hidden"></p>
+            </form>
+        </div>
+    </div>
+
+    <div class="container hidden" id="appContainer">
         <header>
             <h1>Fire Department Equipment Tracker</h1>
             <p>Real-time equipment tracking across the service</p>
+            <div class="auth-bar hidden" id="authBar">
+                <span id="authUser"></span>
+                <button type="button" class="btn-export" id="logoutButton">Logout</button>
+            </div>
         </header>
 
         <div class="main-content">

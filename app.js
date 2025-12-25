@@ -6,9 +6,23 @@ const SUPABASE_URL = window.SUPABASE_URL;
 const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY;
 const supabase = window.supabase?.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+let refreshTimer = null;
+
 function ensureSupabase() {
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !supabase) {
         throw new Error('Supabase is not configured. Please set SUPABASE_URL and SUPABASE_ANON_KEY.');
+    }
+}
+
+function startAutoRefresh() {
+    stopAutoRefresh();
+    refreshTimer = setInterval(loadEquipment, 600000);
+}
+
+function stopAutoRefresh() {
+    if (refreshTimer) {
+        clearInterval(refreshTimer);
+        refreshTimer = null;
     }
 }
 
@@ -213,8 +227,8 @@ function confirmDelete(id) {
     }
 }
 
-// Form submission handler
-document.addEventListener('DOMContentLoaded', () => {
+// Form submission handler and auth wiring
+document.addEventListener('DOMContentLoaded', async () => {
     try {
         ensureSupabase();
     } catch (err) {
@@ -223,49 +237,111 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
     
-    loadEquipment();
-    // Auto-refresh every 10 minutes to reduce churn while keeping data in sync
-    setInterval(loadEquipment, 600000);
+    const loginScreen = document.getElementById('loginScreen');
+    const appContainer = document.getElementById('appContainer');
+    const authBar = document.getElementById('authBar');
+    const authUser = document.getElementById('authUser');
+    const loginForm = document.getElementById('loginForm');
+    const loginError = document.getElementById('loginError');
+    const logoutButton = document.getElementById('logoutButton');
+    const equipmentForm = document.getElementById('equipmentForm');
+
+    function showApp(email) {
+        loginScreen.classList.add('hidden');
+        appContainer.classList.remove('hidden');
+        authBar.classList.remove('hidden');
+        authUser.textContent = email ? `Signed in as ${email}` : '';
+        loadEquipment();
+        startAutoRefresh();
+    }
     
-    // Form submission
-    const form = document.getElementById('equipmentForm');
-    form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        
-        const equipment = {
-            name: document.getElementById('equipmentName').value,
-            type: document.getElementById('equipmentType').value,
-            location: document.getElementById('location').value,
-            status: document.getElementById('status').value,
-            serialNumber: document.getElementById('serialNumber').value,
-            notes: document.getElementById('notes').value
-        };
-        
-        // Check if we're editing or adding
-        if (form.dataset.editId) {
-            const id = form.dataset.editId;
-            updateEquipment(id, equipment).then(({ error }) => {
-                if (error) throw error;
-                loadEquipment();
-                form.reset();
-                delete form.dataset.editId;
-                alert('Equipment updated successfully!');
-            }).catch(error => {
-                console.error('Error updating equipment:', error);
-                alert('Failed to update equipment');
-            });
+    function hideApp() {
+        stopAutoRefresh();
+        appContainer.classList.add('hidden');
+        authBar.classList.add('hidden');
+        loginScreen.classList.remove('hidden');
+    }
+    
+    // Listen for auth state changes
+    supabase.auth.onAuthStateChange((event, session) => {
+        if (session && session.user) {
+            showApp(session.user.email || 'Signed in');
         } else {
-            addEquipment(equipment).then(({ error }) => {
-                if (error) throw error;
-                loadEquipment();
-                form.reset();
-                alert('Equipment added successfully!');
-            }).catch(error => {
-                console.error('Error adding equipment:', error);
-                alert('Failed to add equipment');
-            });
+            hideApp();
         }
     });
+
+    // Check existing session on load
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData?.session?.user) {
+        showApp(sessionData.session.user.email || 'Signed in');
+    } else {
+        hideApp();
+    }
+
+    // Login handler
+    if (loginForm) {
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            loginError.classList.add('hidden');
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            if (error) {
+                loginError.textContent = error.message || 'Login failed';
+                loginError.classList.remove('hidden');
+                return;
+            }
+            loginForm.reset();
+        });
+    }
+
+    // Logout handler
+    if (logoutButton) {
+        logoutButton.addEventListener('click', async () => {
+            await supabase.auth.signOut();
+        });
+    }
+
+    // Equipment form submission
+    if (equipmentForm) {
+        equipmentForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const equipment = {
+                name: document.getElementById('equipmentName').value,
+                type: document.getElementById('equipmentType').value,
+                location: document.getElementById('location').value,
+                status: document.getElementById('status').value,
+                serialNumber: document.getElementById('serialNumber').value,
+                notes: document.getElementById('notes').value
+            };
+            
+            if (equipmentForm.dataset.editId) {
+                const id = equipmentForm.dataset.editId;
+                updateEquipment(id, equipment).then(({ error }) => {
+                    if (error) throw error;
+                    loadEquipment();
+                    equipmentForm.reset();
+                    delete equipmentForm.dataset.editId;
+                    alert('Equipment updated successfully!');
+                }).catch(error => {
+                    console.error('Error updating equipment:', error);
+                    alert('Failed to update equipment');
+                });
+            } else {
+                addEquipment(equipment).then(({ error }) => {
+                    if (error) throw error;
+                    loadEquipment();
+                    equipmentForm.reset();
+                    alert('Equipment added successfully!');
+                }).catch(error => {
+                    console.error('Error adding equipment:', error);
+                    alert('Failed to add equipment');
+                });
+            }
+        });
+    }
     
     // Search and filter event listeners
     document.getElementById('searchInput').addEventListener('input', filterEquipment);
