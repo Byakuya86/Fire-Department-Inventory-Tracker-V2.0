@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fire Department Equipment Tracker</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script>
+        // Supabase configuration (public anon key)
+        window.SUPABASE_URL = window.SUPABASE_URL || 'https://zibuuomupnpiebwwoqpz.supabase.co';
+        window.SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InppYnV1b211cG5waWVid3dvcXB6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY2NDQyOTAsImV4cCI6MjA4MjIyMDI5MH0._6Wedq0bqi8D5s124CusUQiPRmPt4I7VKrhco9XMZQs';
+    </script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Fire Department Equipment Tracker</h1>
+            <p>Real-time equipment tracking across the service</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Add Equipment Form -->
+            <section class="add-equipment-section">
+                <h2>Add New Equipment</h2>
+                <form id="equipmentForm">
+                    <div class="form-group">
+                        <label for="equipmentName">Equipment Name:</label>
+                        <input type="text" id="equipmentName" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="equipmentType">Type:</label>
+                        <select id="equipmentType" required>
+                            <option value="">Select Type</option>
+                            <option value="Hose">Hose</option>
+                            <option value="Ladder">Ladder</option>
+                            <option value="Breathing Apparatus">Breathing Apparatus</option>
+                            <option value="Protective Gear">Protective Gear</option>
+                            <option value="Vehicle">Vehicle</option>
+                            <option value="Tool">Tool</option>
+                            <option value="Communication Device">Communication Device</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="location">Location:</label>
+                        <input type="text" id="location" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="status">Status:</label>
+                        <select id="status" required>
+                            <option value="Available">Available</option>
+                            <option value="In Use">In Use</option>
+                            <option value="Maintenance">Maintenance</option>
+                            <option value="Out of Service">Out of Service</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="serialNumber">Serial Number:</label>
+                        <input type="text" id="serialNumber">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="notes">Notes:</label>
+                        <textarea id="notes" rows="3"></textarea>
+                    </div>
+                    
+                    <button type="submit" class="btn-primary">Add Equipment</button>
+                </form>
+            </section>
+
+            <!-- Bulk Import Section -->
+            <section class="import-section">
+                <h2>Bulk Import (CSV)</h2>
+                <p class="helper-text">Import a CSV exported from Excel. Expected headers: Equipment Name, Type, Location, Status, Serial Number, Notes.</p>
+                <div class="import-controls">
+                    <input type="file" id="importFile" accept=".csv,text/csv">
+                    <button type="button" id="importButton" class="btn-primary">Import CSV</button>
+                    <button type="button" id="downloadTemplate" class="btn-primary">Download CSV Template</button>
+                </div>
+                <p class="helper-text subtle">Allowed status values: Available, In Use, Maintenance, Out of Service.</p>
+            </section>
+
+            <!-- Search and Filter -->
+            <section class="search-section">
+                <h2>Search Equipment</h2>
+                <div class="search-controls">
+                    <input type="text" id="searchInput" placeholder="Search by name, type, or location...">
+                    <select id="filterStatus">
+                        <option value="">All Status</option>
+                        <option value="Available">Available</option>
+                        <option value="In Use">In Use</option>
+                        <option value="Maintenance">Maintenance</option>
+                        <option value="Out of Service">Out of Service</option>
+                    </select>
+                    <select id="filterType">
+                        <option value="">All Types</option>
+                        <option value="Hose">Hose</option>
+                        <option value="Ladder">Ladder</option>
+                        <option value="Breathing Apparatus">Breathing Apparatus</option>
+                        <option value="Protective Gear">Protective Gear</option>
+                        <option value="Vehicle">Vehicle</option>
+                        <option value="Tool">Tool</option>
+                        <option value="Communication Device">Communication Device</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <button type="button" id="searchButton" class="btn-primary btn-search">Search</button>
+                </div>
+            </section>
+
+            <!-- Equipment List -->
+            <section class="equipment-list-section">
+                <h2>Equipment Inventory</h2>
+                <div id="equipmentStats" class="stats">
+                    <div class="stat-card">
+                        <h3>Total Equipment</h3>
+                        <p id="totalCount">0</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Available</h3>
+                        <p id="availableCount">0</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>In Use</h3>
+                        <p id="inUseCount">0</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Maintenance</h3>
+                        <p id="maintenanceCount">0</p>
+                    </div>
+                </div>
+                
+                <div id="equipmentList" class="equipment-grid">
+                    <!-- Equipment cards will be dynamically added here -->
+                </div>
+            </section>
+
+            <!-- Reporting Section -->
+            <section class="reporting-section">
+                <h2>Reports & Analytics</h2>
+                
+                <div class="report-controls">
+                    <div class="report-buttons">
+                        <button onclick="generateStatusReport()" class="btn-report">Equipment Status Report</button>
+                        <button onclick="generateMaintenanceReport()" class="btn-report">Maintenance Schedule</button>
+                        <button onclick="generateLocationReport()" class="btn-report">Equipment by Location</button>
+                        <button onclick="generateTypeReport()" class="btn-report">Equipment by Type</button>
+                        <button onclick="generateOutOfServiceReport()" class="btn-report">Out of Service Report</button>
+                        <button onclick="generateComplianceReport()" class="btn-report">Compliance Report</button>
+                    </div>
+                    
+                    <div class="export-buttons">
+                        <button onclick="exportToPDF()" class="btn-export">Export to PDF</button>
+                        <button onclick="exportToCSV()" class="btn-export">Export to CSV</button>
+                        <button onclick="printReport()" class="btn-export">Print Report</button>
+                    </div>
+                </div>
+
+                <div id="reportOutput" class="report-output">
+                    <p class="report-placeholder">Select a report type above to generate a report</p>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
